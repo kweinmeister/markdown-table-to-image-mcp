@@ -5,8 +5,9 @@ export default defineConfig({
   format: ["esm"],
   dts: false,
   shims: true,
+  splitting: true,
   clean: true,
-  minify: false,
+  minify: true,
   sourcemap: true,
   publicDir: "src/assets",
   banner: {
