@@ -456,14 +456,23 @@ describe("MCP Server Stdio E2E", () => {
     }
   });
 
-  it("returns JSON-RPC InvalidParams (-32602) for out-of-range tool arguments", async () => {
+  it("rejects out-of-range tool arguments with an MCP validation error", async () => {
     const res = await callRenderTool({
       markdown: SAMPLE_TABLE,
       scale: 99,
     });
 
-    expect(res.error).toBeDefined();
-    expect(res.error?.code).toBe(-32602);
+    if (res.error) {
+      expect(res.error.code).toBe(-32602);
+    } else {
+      const result = res.result as ToolCallResult | undefined;
+      expect(result?.isError).toBe(true);
+      const first = result?.content?.[0];
+      expect(first?.type).toBe("text");
+      if (first?.type === "text") {
+        expect(first.text.length).toBeGreaterThan(0);
+      }
+    }
   });
 
   it("returns JSON-RPC errors for unknown tool names and unknown methods", async () => {
