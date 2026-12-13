@@ -2,8 +2,10 @@ import { beforeEach, describe, expect, it } from "vitest";
 import {
   clearCache,
   generateCacheKey,
+  getCacheBytes,
   getCachedImage,
   getCacheSize,
+  MAX_CACHE_BYTES,
   setCachedImage,
 } from "../cache.js";
 import type { TableTheme } from "../schemas.js";
@@ -136,5 +138,47 @@ describe("Memory Rendering Cache", () => {
     setCachedImage(key, buffer2);
     expect(getCacheSize()).toBe(1); // size should still be 1
     expect(getCachedImage(key)?.toString()).toBe("second"); // value is updated
+    expect(getCacheBytes()).toBe(buffer2.byteLength);
+  });
+
+  it("evicts oldest entries when MAX_CACHE_BYTES is exceeded", () => {
+    const chunkSize = Math.floor(MAX_CACHE_BYTES / 3) + 1;
+    const key1 = generateCacheKey({ markdown: "big-1" });
+    const key2 = generateCacheKey({ markdown: "big-2" });
+    const key3 = generateCacheKey({ markdown: "big-3" });
+
+    setCachedImage(key1, Buffer.alloc(chunkSize));
+    setCachedImage(key2, Buffer.alloc(chunkSize));
+    expect(getCacheSize()).toBe(2);
+    expect(getCacheBytes()).toBe(chunkSize * 2);
+
+    // Adding a 3rd buffer pushes total over MAX_CACHE_BYTES, evicting key1
+    setCachedImage(key3, Buffer.alloc(chunkSize));
+    expect(getCacheSize()).toBe(2);
+    expect(getCacheBytes()).toBe(chunkSize * 2);
+    expect(getCachedImage(key1)).toBeUndefined();
+    expect(getCachedImage(key2)).toBeDefined();
+    expect(getCachedImage(key3)).toBeDefined();
+  });
+
+  it("skips caching single buffers larger than MAX_CACHE_BYTES without evicting existing entries", () => {
+    const smallKey = generateCacheKey({ markdown: "small" });
+    const smallBuf = Buffer.from("keep-me");
+    setCachedImage(smallKey, smallBuf);
+
+    const hugeKey = generateCacheKey({ markdown: "huge" });
+    setCachedImage(hugeKey, Buffer.alloc(MAX_CACHE_BYTES + 1));
+
+    expect(getCachedImage(hugeKey)).toBeUndefined();
+    expect(getCachedImage(smallKey)).toBeDefined();
+    expect(getCacheSize()).toBe(1);
+    expect(getCacheBytes()).toBe(smallBuf.byteLength);
+
+    // Exact boundary (MAX_CACHE_BYTES) should still be admitted
+    const exactKey = generateCacheKey({ markdown: "exact-max" });
+    setCachedImage(exactKey, Buffer.alloc(MAX_CACHE_BYTES));
+    expect(getCachedImage(exactKey)).toBeDefined();
+    expect(getCacheSize()).toBe(1);
+    expect(getCacheBytes()).toBe(MAX_CACHE_BYTES);
   });
 });

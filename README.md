@@ -1,6 +1,6 @@
 # markdown-table-to-image-mcp
 
-A [FastMCP](https://github.com/punkpeye/fastmcp) server that converts Markdown tables into beautifully styled, high-DPI image cards (PNG, WebP, or JPEG). Pipe any Markdown table through a single MCP tool call and get back a publication-ready image card or save it directly to disk.
+An [MCP](https://modelcontextprotocol.io/) server built with the official `@modelcontextprotocol/server` v2 SDK that converts Markdown tables into beautifully styled, high-DPI image cards (PNG, WebP, or JPEG). Pipe any Markdown table through a single MCP tool call and get back a publication-ready image card or save it directly to disk.
 
 ## Features
 
@@ -115,7 +115,7 @@ npm run build      # Compile to dist/ for production
 
 ## Tech Stack
 
-- [FastMCP](https://github.com/punkpeye/fastmcp) — MCP server framework (stdio transport)
+- [@modelcontextprotocol/server](https://github.com/modelcontextprotocol/typescript-sdk) — Official MCP TypeScript SDK v2 (stdio transport)
 - [Takumi](https://github.com/kane50613/takumi) — Rust-based JSX image rendering engine
 - [Zod](https://github.com/colinhacks/zod) — Schema validation
 - [Biome](https://biomejs.dev/) — Formatting and linting

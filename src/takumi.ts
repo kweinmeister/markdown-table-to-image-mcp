@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import React from "react";
-import { render } from "takumi-js";
+import { render, setGlyphCacheMaxBytes } from "takumi-js";
 import { getViewportDimensions } from "./dimensions.js";
 import { type RendererOptions, TableRenderer } from "./renderer.js";
 import type { ImageFormat } from "./schemas.js";
@@ -26,6 +26,9 @@ function getAssetPath(fontName: string): string {
   throw new Error(`Font asset could not be resolved in paths: ${JSON.stringify(possiblePaths)}`);
 }
 
+// Cap Takumi's Rust glyph cache at 2 MiB (down from 8 MiB default) for Latin table fonts
+setGlyphCacheMaxBytes(2 * 1024 * 1024);
+
 let fontDataCache: Map<string, Buffer> | null = null;
 
 function loadFontData(fontName: string): Buffer {
@@ -40,13 +43,11 @@ function loadFontData(fontName: string): Buffer {
   return buffer;
 }
 
-function getFonts() {
-  return [
-    { name: "Roboto", data: () => loadFontData("Roboto-Regular.ttf"), weight: 400 },
-    { name: "Roboto", data: () => loadFontData("Roboto-Bold.ttf"), weight: 700 },
-    { name: "Roboto Mono", data: () => loadFontData("RobotoMono-Regular.ttf"), weight: 400 },
-  ];
-}
+const FONTS = [
+  { name: "Roboto", data: () => loadFontData("Roboto-Regular.ttf"), weight: 400 },
+  { name: "Roboto", data: () => loadFontData("Roboto-Bold.ttf"), weight: 700 },
+  { name: "Roboto Mono", data: () => loadFontData("RobotoMono-Regular.ttf"), weight: 400 },
+];
 
 export interface RenderToImageOptions extends RendererOptions {
   scale?: number;
@@ -78,13 +79,11 @@ export async function renderTableToImage(options: RenderToImageOptions): Promise
     statusBadges: options.statusBadges,
   });
 
-  const fonts = getFonts();
-
   const image = await render(element, {
     width: dimensions.width * scale,
     height: dimensions.height ? dimensions.height * scale : undefined,
     devicePixelRatio: scale,
-    fonts,
+    fonts: FONTS,
     format,
   } as Parameters<typeof render>[1]);
 

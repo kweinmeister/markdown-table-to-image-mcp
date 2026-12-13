@@ -480,12 +480,22 @@ describe("MCP Server Stdio E2E", () => {
     }
   });
 
-  it("returns JSON-RPC errors for unknown tool names and unknown methods", async () => {
+  it("returns errors for unknown tool names and unknown methods", async () => {
     const unknownTool = await client.request("tools/call", {
       name: "nonexistent_tool",
       arguments: {},
     });
-    expect(unknownTool.error).toBeDefined();
+    if (unknownTool.error) {
+      expect(unknownTool.error.code).toBe(-32602);
+    } else {
+      const result = unknownTool.result as ToolCallResult | undefined;
+      expect(result?.isError).toBe(true);
+      const first = result?.content?.[0];
+      expect(first?.type).toBe("text");
+      if (first?.type === "text") {
+        expect(first.text).toContain("nonexistent_tool");
+      }
+    }
 
     const unknownMethod = await client.request("nonexistent/method", {});
     expect(unknownMethod.error).toBeDefined();

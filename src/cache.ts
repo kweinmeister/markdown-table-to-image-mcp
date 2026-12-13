@@ -4,11 +4,13 @@ import type { RenderOptionsSchema } from "./schemas.js";
 
 export type CacheKeyPayload = Readonly<Omit<z.input<typeof RenderOptionsSchema>, "outputPath">>;
 
-// Maximum number of items to hold in cache to prevent DoS memory exhaustion
+// Maximum number of items and total bytes to hold in cache to prevent memory exhaustion
 const MAX_CACHE_SIZE = 100;
+export const MAX_CACHE_BYTES = 16 * 1024 * 1024; // 16 MiB
 
 // The in-memory rendering cache
 const cacheStore = new Map<string, Buffer>();
+let currentCacheBytes = 0;
 
 /**
  * Generates a safe SHA-256 hash string of the rendering parameters to serve as the cache key.
@@ -48,22 +50,37 @@ export function getCachedImage(key: string): Buffer | undefined {
 }
 
 /**
- * Caches the image buffer, enforcing boundaries by removing the oldest items if the size exceeds MAX_CACHE_SIZE.
+ * Caches the image buffer, enforcing both item count and total byte limits via LRU eviction.
  */
 export function setCachedImage(key: string, value: Buffer): void {
-  // If already present, delete it first to refresh position
-  if (cacheStore.has(key)) {
+  // Remove existing entry first if updating
+  const existing = cacheStore.get(key);
+  if (existing) {
+    currentCacheBytes -= existing.byteLength;
     cacheStore.delete(key);
-  } else if (cacheStore.size >= MAX_CACHE_SIZE) {
-    // Map keys() returns an iterator in insertion order.
-    // The first element is the oldest inserted item.
+  }
+
+  // Do not cache single buffers larger than the entire byte budget
+  if (value.byteLength > MAX_CACHE_BYTES) {
+    return;
+  }
+
+  // Evict oldest items until both item-count and byte-size limits are satisfied
+  while (
+    cacheStore.size > 0 &&
+    (cacheStore.size >= MAX_CACHE_SIZE || currentCacheBytes + value.byteLength > MAX_CACHE_BYTES)
+  ) {
     const oldestKey = cacheStore.keys().next().value;
-    if (oldestKey !== undefined) {
-      cacheStore.delete(oldestKey);
+    if (oldestKey === undefined) break;
+    const oldestVal = cacheStore.get(oldestKey);
+    if (oldestVal) {
+      currentCacheBytes -= oldestVal.byteLength;
     }
+    cacheStore.delete(oldestKey);
   }
 
   cacheStore.set(key, value);
+  currentCacheBytes += value.byteLength;
 }
 
 /**
@@ -71,6 +88,7 @@ export function setCachedImage(key: string, value: Buffer): void {
  */
 export function clearCache(): void {
   cacheStore.clear();
+  currentCacheBytes = 0;
 }
 
 /**
@@ -78,4 +96,11 @@ export function clearCache(): void {
  */
 export function getCacheSize(): number {
   return cacheStore.size;
+}
+
+/**
+ * Returns the total byte size of all buffers currently held in the cache.
+ */
+export function getCacheBytes(): number {
+  return currentCacheBytes;
 }
