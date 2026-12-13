@@ -188,9 +188,14 @@ describe("MCP Server Stdio E2E", () => {
 
   beforeAll(async () => {
     tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "md-table-mcp-e2e-"));
-    const tsxBin = path.resolve(process.cwd(), "node_modules", ".bin", "tsx");
-    const serverEntry = path.resolve(process.cwd(), "src", "server.ts");
-    client = new StdioMcpClient(tsxBin, [serverEntry]);
+    const customEntry = process.env.MCP_SERVER_ENTRY;
+    if (customEntry) {
+      client = new StdioMcpClient(process.execPath, [path.resolve(process.cwd(), customEntry)]);
+    } else {
+      const tsxBin = path.resolve(process.cwd(), "node_modules", ".bin", "tsx");
+      const serverEntry = path.resolve(process.cwd(), "src", "server.ts");
+      client = new StdioMcpClient(tsxBin, [serverEntry]);
+    }
 
     const initRes = await client.request("initialize", {
       protocolVersion: "2024-11-05",
