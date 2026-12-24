@@ -1,8 +1,7 @@
 import type { AspectRatio } from "./schemas.js";
 
 export type ViewportDimensions =
-  | { width: number; height: number }
-  | { width: number; height: undefined };
+  { width: number; height: number } | { width: number; height: undefined };
 
 export function getViewportDimensions(
   ratio: AspectRatio,
